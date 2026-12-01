@@ -95,3 +95,59 @@ class TestLDA:
         classes.transform(fld.transform)
         fld2 = spy.linear_discriminant(classes)
         assert_allclose(np.eye(fld2.cov_w.shape[0]), fld2.cov_w, atol=1e-8)
+
+
+class TestLinearDiscriminantSorting:
+    '''Tests that `linear_discriminant` selects and sorts top eigenvalues.'''
+
+    def test_retains_nonzero_discriminant_when_eig_unsorted(self):
+        x = np.array([-1.0, 1.0, -1.0, 1.0])
+        y = np.array([-1.0, -1.0, 1.0, 1.0])
+        img = np.zeros((2, 4, 2), dtype=np.float64)
+        img[0, :, 0] = x
+        img[0, :, 1] = y - 5.0
+        img[1, :, 0] = x
+        img[1, :, 1] = y + 5.0
+        mask = np.array([[1, 1, 1, 1], [2, 2, 2, 2]])
+
+        classes = spy.create_training_classes(img, mask, calc_stats=True)
+        fld = spy.linear_discriminant(classes)
+
+        expected_vals = np.sort(
+            np.linalg.eig(np.linalg.inv(fld.cov_w).dot(fld.cov_b))[0].real
+        )[::-1][:1]
+        assert_allclose(fld.eigenvalues, expected_vals)
+        assert_allclose(fld.eigenvectors[0, 0], 0.0, atol=1e-12)
+        assert_allclose(fld.eigenvectors.T.dot(fld.cov_w).dot(fld.eigenvectors),
+                        np.eye(1), atol=1e-12)
+
+    def test_multiclass_eigenvalues_descending_and_top_rank(self):
+        rng = np.random.default_rng(1)
+        img = rng.normal(0, 1, (12, 10, 6))
+        mask = np.zeros((12, 10), dtype=int)
+        mask[0:4, :] = 1
+        mask[4:8, :] = 2
+        mask[8:12, :] = 3
+        img[0:4, :, 3] += 3.0
+        img[4:8, :, 4] += 5.0
+        img[8:12, :, 5] += 2.0
+
+        classes = spy.create_training_classes(img, mask, calc_stats=True)
+        fld = spy.linear_discriminant(classes)
+
+        all_vals = np.linalg.eig(
+            np.linalg.inv(fld.cov_w).dot(fld.cov_b)
+        )[0].real
+        expected_top = np.sort(all_vals)[::-1][:len(classes) - 1]
+        assert np.all(np.diff(fld.eigenvalues) <= 0)
+        assert_allclose(fld.eigenvalues, expected_top, atol=1e-12)
+        assert_allclose(
+            fld.cov_b.dot(fld.eigenvectors),
+            fld.cov_w.dot(fld.eigenvectors).dot(np.diag(fld.eigenvalues)),
+            atol=1e-10,
+        )
+        assert_allclose(
+            fld.eigenvectors.T.dot(fld.cov_w).dot(fld.eigenvectors),
+            np.eye(len(classes) - 1),
+            atol=1e-10,
+        )
