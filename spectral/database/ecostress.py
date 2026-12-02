@@ -190,17 +190,20 @@ class EcostressDatabase(AsterDatabase):
             environment = 'lab'
             m = sig.measurement
 
-            # Correct numerous misspellings of "reflectance" and "transmittance"
-            yUnit = m['y units']
-            if yUnit.find('reflectence') > -1:
+            # Correct numerous misspellings in the database
+            xUnit = m['x units'].lower()
+            if xUnit.find('micrometer') > -1:
+                xUnit = 'wavelength (micrometers)'
+            yUnit = m['y units'].lower()
+            if yUnit.find('reflect') > -1:
                 yUnit = 'reflectance (percent)'
-            elif yUnit.find('trans') == 0:
+            elif yUnit.find('trans') > -1:
                 yUnit = 'transmittance (percent)'
-            measurement = m['measurement']
+            measurement = m['measurement'].lower()
             if measurement[0] == 't':
                 measurement = 'transmittance'
             self._add_signature(id, -1, instrument, environment, measurement,
-                                m['x units'], yUnit, m['first x value'],
+                                xUnit, yUnit, m['first x value'],
                                 m['last x value'], sig.x, sig.y)
         if numFiles == 0:
             logger.warning('No ECOSTRESS data files were found in "%s".',
