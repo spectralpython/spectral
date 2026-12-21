@@ -106,29 +106,15 @@ def create_resampling_matrix(centers1: Sequence[float], fwhm1: Sequence[float],
 
     M = np.zeros([N2, N1])
 
-    jStart = 0
+    lower, upper = np.asarray(bounds1).T
     nan = float('nan')
     for i in range(N2):
         stdev = fwhm2[i] / sqrt_8log2
-        j = jStart
 
-        # Find the first original band that overlaps the new band
-        while j < N1 and bounds1[j][1] < bounds2[i][0]:
-            j += 1
-
-        if j == N1:
-            logger.info(('No overlap for target band %d (%f / %f)' % (
-                i, centers2[i], fwhm2[i])))
-            M[i, 0] = nan
-            continue
-
-        matches = []
-
-        # Get indices for all original bands that overlap the new band
-        while j < N1 and bounds1[j][0] < bounds2[i][1]:
-            if ranges_overlap(bounds1[j], bounds2[i]):
-                matches.append(j)
-            j += 1
+        # Variable widths can put lower bounds out of order even when
+        # centers are sorted. Only positive-width intersections contribute.
+        left, right = bounds2[i]
+        matches = np.flatnonzero((upper > left) & (lower < right))
 
         # Put NaN in first element of any row that doesn't produce a band in
         # the new schema.
