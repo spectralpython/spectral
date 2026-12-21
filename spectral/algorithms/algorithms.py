@@ -1533,25 +1533,29 @@ def noise_from_diffs(X: np.ndarray, direction: str = 'lowerright') -> GaussianSt
                 'lowerright':
                     Take difference with pixel diagonally to lower right
                 'lowerleft':
-                     Take difference with pixel diagonally to lower right
+                    Take difference with pixel diagonally to lower left
                 'right':
                     Take difference with pixel to the right
                 'lower':
-                    Take differenece with pixel below
+                    Take difference with pixel below
 
     Returns a :class:`~spectral.algorithms.algorithms.GaussianStats` object.
     '''
-    if direction.lower() not in ['lowerright', 'lowerleft', 'right', 'lower']:
-        raise ValueError('Invalid `direction` value.')
+    direction = direction.lower()
     if direction == 'lowerright':
-        deltas = X[:-1, :-1, :] - X[1:, 1:, :]
+        first, second = X[:-1, :-1, :], X[1:, 1:, :]
     elif direction == 'lowerleft':
-        deltas = X[:-1, 1:, :] - X[1:, :-1, :]
+        first, second = X[:-1, 1:, :], X[1:, :-1, :]
     elif direction == 'right':
-        deltas = X[:, :-1, :] - X[:, 1:, :]
+        first, second = X[:, :-1, :], X[:, 1:, :]
+    elif direction == 'lower':
+        first, second = X[:-1, :, :], X[1:, :, :]
     else:
-        deltas = X[:-1, :, :] - X[1:, :, :]
+        raise ValueError('Invalid `direction` value.')
 
+    # Avoid integer wraparound without casting the entire image.
+    dtype = np.float64 if np.issubdtype(first.dtype, np.integer) else None
+    deltas = np.subtract(first, second, dtype=dtype)
     stats = calc_stats(deltas)
     stats.cov /= 2.0
     return stats
