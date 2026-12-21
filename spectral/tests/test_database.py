@@ -11,11 +11,14 @@ To run the unit tests, type the following from the system command line:
 '''
 
 import os
+from pathlib import Path
 
 from numpy.testing import assert_almost_equal
 import pytest
 
 import spectral as spy
+from spectral.database.aster import read_aster_file
+from spectral.database.ecostress import read_ecostress_file
 from spectral.io.aviris import read_aviris_bands
 
 ASTER_DATA_DIR = os.path.join(os.path.split(__file__)[0], 'data/aster')
@@ -26,6 +29,30 @@ RELAB_DATA_DIR = os.path.join(os.path.split(__file__)[0],
 USGS_DATA_DIR = os.path.join(os.path.split(__file__)[0],
                              'data/usgs/ASCIIdata')
 AVIRIS_BAND_FILE = os.path.join(os.path.split(__file__)[0], 'data/92AV3C.spc')
+
+
+@pytest.mark.parametrize('reader, directory', [
+    (read_aster_file, ASTER_DATA_DIR),
+    (read_ecostress_file, ECOSTRESS_DATA_DIR),
+])
+@pytest.mark.parametrize('bad_row', ['bad 10', '0.6 bad'])
+def test_skip_corrupt_signature_rows(tmp_path, reader, directory, bad_row):
+    sample = sorted(Path(directory).glob('*.spectrum.txt'))[0]
+    header = sample.read_text(encoding='iso-8859-1').split('\n\n', 1)[0]
+    path = tmp_path / 'sample.spectrum.txt'
+    # A malformed row before and after a valid row must not affect pairing.
+    rows = [bad_row, '0.8 20', bad_row, '0.4 10']
+    path.write_text(header + '\n\n' + '\n'.join(rows), encoding='iso-8859-1')
+    sig = reader(str(path))
+    assert sig.x == [0.4, 0.8]
+    assert sig.y == [10., 20.]
+    assert sig.measurement['number of x values'] == 2
+    assert float(sig.measurement['first x value']) == 0.4
+    assert float(sig.measurement['last x value']) == 0.8
+
+    path.write_text(header + '\n\n' + bad_row, encoding='iso-8859-1')
+    with pytest.raises(ValueError, match='No valid spectral data'):
+        reader(str(path))
 
 
 class TestAsterDatabase:
