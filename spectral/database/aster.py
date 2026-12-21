@@ -108,8 +108,10 @@ def read_aster_file(filename: str) -> Signature:
             continue
         try:
             x = float(pair[0])
-        except:
+            float(pair[1])  # Validate both columns before keeping the pair.
+        except ValueError:
             print('corrupt signature line,', filename)
+            continue
         if x == 0:
             # print('Zero wavelength value', filename)
             continue
@@ -119,6 +121,9 @@ def read_aster_file(filename: str) -> Signature:
 
         pairs.append(pair)
 
+    fin.close()
+    if not pairs:
+        raise ValueError('No valid spectral data in {}'.format(filename))
     [x, y] = [list(v) for v in zip(*pairs)]
 
     # Make sure wavelengths are ascending
@@ -131,7 +136,6 @@ def read_aster_file(filename: str) -> Signature:
     s.measurement['last x value'] = x[-1]
     s.measurement['number of x values'] = len(x)
 
-    fin.close()
     return s
 
 

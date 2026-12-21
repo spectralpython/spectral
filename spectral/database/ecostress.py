@@ -65,8 +65,10 @@ def read_ecostress_file(filename: str) -> Signature:
             continue
         try:
             x = float(pair[0])
-        except:
+            float(pair[1])  # Validate both columns before keeping the pair.
+        except ValueError:
             logger.info('Corrupt signature line in file %s', filename)
+            continue
         if x == 0:
             logger.info('Skipping zero wavelength value in file %s', filename)
             continue
@@ -77,6 +79,8 @@ def read_ecostress_file(filename: str) -> Signature:
 
         pairs.append(pair)
 
+    if not pairs:
+        raise ValueError('No valid spectral data in {}'.format(filename))
     [x, y] = [list(v) for v in zip(*pairs)]
 
     # Make sure wavelengths are ascending
