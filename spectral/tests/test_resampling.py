@@ -111,20 +111,28 @@ class TestCreateResamplingMatrix:
         assert_allclose(M, [[0.0, 1.0, 0.0]])
 
     def test_no_overlap_beyond_all_source_bands_is_nan(self):
-        '''Target band entirely past the last source band: the search for
-        an overlapping source band runs off the end of the source band
-        list (`j == N1`) before ever finding a candidate.'''
         M = create_resampling_matrix([1, 2, 3], [1, 1, 1], [10], [1])
         assert np.isnan(M[0, 0])
         assert_allclose(M[0, 1:], [0.0, 0.0])
 
     def test_no_overlap_in_gap_between_source_bands_is_nan(self):
-        '''Target band falls within a gap between two (narrow) source
-        bands: a candidate source band is found before running off the
-        end of the list, but it doesn't actually overlap.'''
         M = create_resampling_matrix([1, 2, 3], [0.1, 0.1, 0.1], [1.5],
                                      [0.1])
         assert np.isnan(M[0, 0])
+
+    def test_wider_later_band_can_overlap_after_a_gap(self):
+        # Centers increase, but the last band's lower bound is 500 nm.
+        M = create_resampling_matrix([490, 510, 520], [2, 2, 40], [503], [2])
+        assert_allclose(M, [[0., 0., 1.]])
+
+    def test_noncontiguous_matches_both_contribute(self):
+        M = create_resampling_matrix([503, 510, 520], [2, 2, 40], [503], [2])
+        assert_allclose(M, [[0.5, 0., 0.5]])
+
+    def test_touching_only_has_no_weight(self):
+        with np.errstate(invalid='raise'):
+            M = create_resampling_matrix([500], [2], [498, 502], [2, 2])
+        assert np.isnan(M).all()
 
     def test_symmetric_multi_band_overlap_splits_evenly(self):
         M = create_resampling_matrix([0, 2], [2, 2], [1], [1])
