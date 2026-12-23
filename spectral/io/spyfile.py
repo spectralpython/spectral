@@ -283,26 +283,12 @@ class SpyFile(Image):
         else:
             #  At least one arg should be a slice
             if atypes[0] == slice:
-                (xstart, xstop, xstep) = (args[0].start, args[0].stop,
-                                          args[0].step)
-                if xstart is None:
-                    xstart = 0
-                if xstop is None:
-                    xstop = self.nrows
-                if xstep is None:
-                    xstep = 1
+                (xstart, xstop, xstep) = args[0].indices(self.nrows)
                 rows = list(range(xstart, xstop, xstep))
             else:
                 rows = [args[0]]
             if atypes[1] == slice:
-                (ystart, ystop, ystep) = (args[1].start, args[1].stop,
-                                          args[1].step)
-                if ystart is None:
-                    ystart = 0
-                if ystop is None:
-                    ystop = self.ncols
-                if ystep is None:
-                    ystep = 1
+                (ystart, ystop, ystep) = args[1].indices(self.ncols)
                 cols = list(range(ystart, ystop, ystep))
             else:
                 cols = [args[1]]
@@ -310,18 +296,10 @@ class SpyFile(Image):
         if len(args) == 2 or args[2] is None:
             bands = None
         elif atypes[2] == slice:
-            (zstart, zstop, zstep) = (args[2].start, args[2].stop,
-                                      args[2].step)
-            if zstart == zstop == zstep is None:
+            if args[2] == slice(None):
                 bands = None
             else:
-                if zstart is None:
-                    zstart = 0
-                if zstop is None:
-                    zstop = self.nbands
-                if zstep is None:
-                    zstep = 1
-                bands = list(range(zstart, zstop, zstep))
+                bands = list(range(*args[2].indices(self.nbands)))
         elif atypes[2] == int:
             bands = [args[2]]
         else:
@@ -331,12 +309,9 @@ class SpyFile(Image):
         if atypes[0] == slice and xstep == 1 \
           and atypes[1] == slice and ystep == 1 \
           and (bands is None or type(bands) == list):
-            xstart = fix_negative_indices(xstart, 0)
-            xstop = fix_negative_indices(xstop, 0)
-            ystart = fix_negative_indices(ystart, 0)
-            ystop = fix_negative_indices(ystop, 0)
             bands = fix_negative_indices(bands, 2)
-            return self.read_subregion((xstart, xstop), (ystart, ystop), bands)
+            return self.read_subregion((xstart, max(xstart, xstop)),
+                                       (ystart, max(ystart, ystop)), bands)
 
         rows = fix_negative_indices(rows, 0)
         cols = fix_negative_indices(cols, 1)
@@ -722,15 +697,7 @@ class TransformedImage(Image):
         if len(args) == 2 or args[2] is None:
             bands = list(range(self.nbands))
         elif type(args[2]) == slice:
-            (zstart, zstop, zstep) = (args[2].start, args[2].stop,
-                                      args[2].step)
-            if zstart is None:
-                zstart = 0
-            if zstop is None:
-                zstop = self.nbands
-            if zstep is None:
-                zstep = 1
-            bands = list(range(zstart, zstop, zstep))
+            bands = list(range(*args[2].indices(self.nbands)))
         elif isinstance(args[2], int):
             bands = [args[2]]
         else:
