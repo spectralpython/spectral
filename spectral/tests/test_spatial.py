@@ -139,6 +139,15 @@ class TestMapClasses:
         for (i, j) in d.items():
             assert (j == i)
 
+    def test_map_class_ids_large_classes(self):
+        '''Counts above 65535 shared pixels must not wrap around.'''
+        gt = np.full((260, 260), 1)
+        gt.flat[-1964:] = 2
+        classes = np.full(gt.shape, 7)
+        classes.flat[-764:] = 8
+        # Class 7 shares 65636 pixels with class 1 and 1200 with class 2.
+        assert map_class_ids(classes, gt) == {7: 1, 8: 2}
+
     def test_map_classes_isomorphic(self, gt):
         '''map_classes should map isomorphic class image back to original.'''
         gt2 = gt + 1
