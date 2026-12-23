@@ -677,8 +677,9 @@ def linear_discriminant(classes: TrainingClassSet,
 
     inv_cov_w = np.linalg.inv(cov_w)
     (vals, vecs) = np.linalg.eig(inv_cov_w.dot(cov_b))
-    vals = vals[:rank]
-    vecs = vecs[:, :rank]
+    ii = np.argsort(vals.real)[::-1]
+    vals = vals[ii[:rank]]
+    vecs = vecs[:, ii[:rank]]
 
     if whiten:
         # Diagonalize cov_within in the new space
