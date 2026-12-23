@@ -80,6 +80,24 @@ class TestDimensionality:
         ])
         assert (np.array_equal(S, expected_S))
 
+    @pytest.mark.parametrize('dtype', [np.int16, np.uint16, np.int32,
+                                       np.float32])
+    def test_smacc_non_float64_dtype(self, dtype):
+        '''Tests that smacc results do not depend on the input dtype.'''
+        rng = np.random.RandomState(0)
+        endmembers = rng.uniform(500, 4000, (3, 20))
+        fractions = rng.dirichlet(np.ones(3), size=200)
+        # Unscaled, integer-valued spectra with magnitudes typical of
+        # stored radiance/reflectance data.
+        H = np.rint(fractions.dot(endmembers)).astype(dtype)
+        S, F, R = spy.smacc(H, 3)
+        S_ref, F_ref, R_ref = spy.smacc(H.astype(np.float64), 3)
+        assert (S.dtype == H.dtype)
+        assert (np.array_equal(S, S_ref))
+        assert (np.allclose(F, F_ref))
+        assert (np.allclose(R, R_ref))
+        assert (np.allclose(np.matmul(F, S) + R, H))
+
     def test_smacc_runs(self, av3c_data):
         '''Tests that smacc runs without additional arguments.'''
         # Without scaling numeric errors accumulate.
