@@ -1974,8 +1974,12 @@ def smacc(spectra: np.ndarray, min_endmembers: int | None = None,
     # Indices of vectors in S.
     q = []
 
-    H = spectra if len(spectra.shape) == 2 else spectra.reshape(
+    spectra = spectra if len(spectra.shape) == 2 else spectra.reshape(
         (spectra.shape[0] * spectra.shape[1], spectra.shape[2]))
+    # Do all arithmetic in (at least) float64. Otherwise, the norms and
+    # projections below are computed in the dtype of `spectra`, which
+    # overflows for integer dtypes commonly used to store image data.
+    H = spectra.astype(np.result_type(spectra.dtype, np.float64))
     R = H
     Fs = []
 
@@ -1983,7 +1987,7 @@ def smacc(spectra: np.ndarray, min_endmembers: int | None = None,
     S = None
 
     if min_endmembers is None:
-        min_endmembers = np.linalg.matrix_rank(H)
+        min_endmembers = np.linalg.matrix_rank(spectra)
 
     # Add the longest vector to q.
     residual_norms = np.sqrt(np.einsum('ij,ij->i', H, H))
@@ -2042,7 +2046,7 @@ def smacc(spectra: np.ndarray, min_endmembers: int | None = None,
         Fs[k][s] = 1.0
 
     F = np.array(Fs).T
-    S = H[q]
+    S = spectra[q]
 
     # H = F * S + R
     return S, F, R
