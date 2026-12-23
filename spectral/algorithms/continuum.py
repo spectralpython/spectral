@@ -164,8 +164,12 @@ def _find_continuum_points_recursive(spectrum: np.ndarray, bands: np.ndarray,
     indices[0] = 0
     ind_fill = 1
 
+    # Integer differences wrap around, so search the hull in floating point.
+    values = spectrum
+    if np.issubdtype(spectrum.dtype, np.integer):
+        values = spectrum.astype(np.float64)
     ind_fill = _find_indices_in_range(
-        spectrum, bands, segmented, indices, ind_fill, 0, n)
+        values, bands, segmented, indices, ind_fill, 0, n)
     indices[ind_fill] = n - 1
     indices = indices[:ind_fill + 1]
 
@@ -188,7 +192,11 @@ def _process_continuum(spectra: np.ndarray, bands: np.ndarray,
     if out is not None and not np.array_equal(out.shape, spectra.shape):
         raise ValueError('Expected out to be same shape as spectra.')
 
-    out = np.empty_like(spectra) if out is None else out
+    if out is None:
+        dtype = spectra.dtype
+        if remove_continuum and np.issubdtype(dtype, np.integer):
+            dtype = np.float64
+        out = np.empty_like(spectra, dtype=dtype)
 
     # In case we remove continuum, always divide out by continuum,
     # to avoid creating additional temporary array.

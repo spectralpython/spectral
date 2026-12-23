@@ -237,3 +237,32 @@ class TestRemoveContinuum:
         # Make sure results are sane.
         assert_allclose(res[1, 1, 200], 0.8372113957762342)
         assert (res is part)
+
+
+@pytest.mark.parametrize('dtype', [np.int16, np.uint16])
+class TestIntegerSpectra:
+    '''Integer spectra have the same continuum as float spectra.'''
+
+    bands = np.arange(7.)
+
+    def test_convex(self, dtype):
+        spectrum = np.array([100, 80, 120, 60, 130, 90, 110], dtype)
+        continuum = np.array([100, 110, 120, 125, 130, 120, 110])
+
+        out = spectral_continuum(spectrum, self.bands)
+        assert out.dtype == dtype
+        assert np.array_equal(out, continuum)
+        removed = remove_continuum(spectrum, self.bands)
+        assert removed.dtype == np.float64
+        assert_allclose(removed, spectrum / continuum)
+
+    def test_segmented_falling_concave_region(self, dtype):
+        spectrum = np.array([200, 100, 80, 120, 90, 70, 100], dtype)
+
+        points = continuum_points(spectrum, self.bands, 'segmented')
+        assert np.array_equal(points[0], [0, 3, 6])
+        assert points[1].dtype == dtype
+        continuum = np.interp(self.bands, [0, 3, 6], [200, 120, 100])
+        assert_allclose(remove_continuum(spectrum, self.bands,
+                                         mode='segmented'),
+                        spectrum / continuum)
