@@ -241,6 +241,30 @@ class TestGaussianStatsTransform:
             stats.transform(np.eye(data.shape[-1]))
 
 
+class TestNoiseFromDiffs:
+
+    @pytest.mark.parametrize('direction', ['right', 'lower', 'lowerright',
+                                           'lowerleft'])
+    @pytest.mark.parametrize('dtype', [np.uint16, np.int16])
+    def test_integer_differences_match_float(self, data, direction, dtype):
+        limits = np.iinfo(dtype)
+        image = (data * (limits.max - limits.min) + limits.min).astype(dtype)
+        expected = spy.noise_from_diffs(image.astype(float), direction)
+        result = spy.noise_from_diffs(image, direction)
+        assert_allclose(result.mean, expected.mean)
+        assert_allclose(result.cov, expected.cov)
+
+    def test_mixed_case_direction(self, data):
+        result = spy.noise_from_diffs(data, 'Right')
+        deltas = (data[:, :-1] - data[:, 1:]).reshape(-1, data.shape[-1])
+        assert_allclose(result.mean, deltas.mean(axis=0))
+        assert_allclose(result.cov, np.cov(deltas, rowvar=False) / 2)
+
+    def test_invalid_direction(self, data):
+        with pytest.raises(ValueError, match='direction'):
+            spy.noise_from_diffs(data, 'sideways')
+
+
 @pytest.fixture
 def mnfr(data):
     signal = spy.calc_stats(data)
