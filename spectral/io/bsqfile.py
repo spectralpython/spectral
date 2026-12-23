@@ -252,7 +252,7 @@ class BsqFile(SpyFile, MemmapFile):
         rowSize = ncols * sampleSize
 
         # Pixel format is BSQ
-        for i in bands:
+        for (k, i) in enumerate(bands):
             vals = array.array(byte_typecode)
             bandOffset = i * bandSize
             for j in range(row_bounds[0], row_bounds[1]):
@@ -264,7 +264,7 @@ class BsqFile(SpyFile, MemmapFile):
             subArray = np.frombuffer(vals.tobytes(),
                                      dtype=self.dtype).reshape((nSubRows,
                                                                 nSubCols))
-            arr[:, :, i] = subArray
+            arr[:, :, k] = subArray
 
         if self.scale_factor != 1:
             return arr / float(self.scale_factor)

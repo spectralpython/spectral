@@ -711,3 +711,39 @@ class TestTransformImageFunction:
         (i, j, k) = REAL_FILE_DATUM
         assert_allclose(result.read_pixel(i, j),
                         2 * av3c_image.read_pixel(i, j))
+
+
+class TestSliceBounds:
+    '''Slices select the same elements as on a numpy array. Integer indices
+    keep a length-1 axis.
+    '''
+
+    data = np.arange(6 * 5 * 4, dtype=np.int16).reshape(6, 5, 4)
+
+    @pytest.fixture
+    def image(self, tmp_path, interleave, use_memmap):
+        path = str(tmp_path / 'image.hdr')
+        spy.envi.save_image(path, self.data, interleave=interleave)
+        img = spy.envi.open(path)
+        if not use_memmap:
+            img._disable_memmap()
+        return img
+
+    @pytest.mark.parametrize('key', [
+        np.s_[:, :, -2:], np.s_[:, :, :-1], np.s_[:, :, ::-1],
+        np.s_[:, :, 1:3], np.s_[-2:, 0], np.s_[:-1, 0], np.s_[0, -2:],
+        np.s_[0, :100], np.s_[::-1, :]])
+    def test_getitem(self, image, key):
+        expected = self.data[tuple(k if isinstance(k, slice)
+                                   else slice(k, k + 1) for k in key)]
+        np.testing.assert_array_equal(image[key], expected)
+
+    def test_transformed_image_band_slice(self, image):
+        transformed = image.transform(np.eye(4))
+        np.testing.assert_array_equal(transformed[:, :, -2:],
+                                      self.data[:, :, -2:])
+
+    def test_read_subregion_band_order(self, image):
+        np.testing.assert_array_equal(
+            image.read_subregion((0, 6), (0, 5), [1, 0]),
+            self.data[:, :, [1, 0]])
