@@ -128,7 +128,7 @@ def kmeans(image: np.ndarray | Image, nclusters: int = 10,
     if start_clusters is not None:
         assert (start_clusters.shape[0] == nclusters), 'There must be \
         nclusters clusters in the startCenters array.'
-        centers = np.array(start_clusters)
+        centers = np.array(start_clusters, dtype=float)
     else:
         logging.debug('Initializing clusters along diagonal of N-dimensional bounding box.')
         centers = np.empty((nclusters, nbands), float)
@@ -307,7 +307,7 @@ def kmeans_ndarray(image: np.ndarray, nclusters: int = 10,
     if start_clusters is not None:
         assert (start_clusters.shape[0] == nclusters), 'There must be \
         nclusters clusters in the startCenters array.'
-        centers = np.array(start_clusters)
+        centers = np.array(start_clusters, dtype=float)
     else:
         logger.debug('Initializing clusters along diagonal of N-dimensional' \
                      ' bounding box.')

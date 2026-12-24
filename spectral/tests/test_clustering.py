@@ -97,6 +97,14 @@ class TestKmeansNdarray:
         assert class_map[2, 0] == 2
         assert class_map[4, 0] == 0
 
+    def test_integer_start_clusters(self):
+        image = np.array([[[100], [101]], [[1000], [1001]]], dtype=np.uint16)
+        start = image[:, 0]
+        (class_map, centers) = kmeans_ndarray(image, nclusters=2,
+                                              start_clusters=start)
+        assert_array_equal(class_map, [[0, 0], [1, 1]])
+        assert_allclose(centers, [[100.5], [1000.5]])
+
     def test_start_clusters_wrong_shape_raises(self, three_cluster_image):
         bad_start = np.zeros((2, three_cluster_image.shape[2]))
         with pytest.raises(AssertionError):
@@ -182,6 +190,13 @@ class TestKmeansLoopBranch:
         (class_map, centers) = spy.kmeans(wrapped_image, nclusters=3,
                                           distance=distance)
         assert_valid_clustering(class_map, centers)
+
+    def test_integer_start_clusters(self):
+        image = np.array([[[100], [101]], [[1000], [1001]]], dtype=np.uint16)
+        (class_map, centers) = spy.kmeans(NonNdarrayImage(image), nclusters=2,
+                                          start_clusters=image[:, 0])
+        assert_array_equal(class_map, [[0, 0], [1, 1]])
+        assert_allclose(centers, [[100.5], [1000.5]])
 
     def test_start_clusters_wrong_shape_raises(self, wrapped_image):
         bad_start = np.zeros((2, wrapped_image.shape[2]))
