@@ -707,7 +707,7 @@ def map_class_ids(src_class_image: np.ndarray, dest_class_image: np.ndarray,
     N_dest = len(dest_ids)
 
     # Create matrix of coincidence counts between classes in src and dest.
-    matches = np.zeros((N_src, N_dest), np.uint16)
+    matches = np.zeros((N_src, N_dest), np.int64)
     for i in range(N_src):
         src_is_i = (src_class_image == src_ids[i])
         for j in range(N_dest):
