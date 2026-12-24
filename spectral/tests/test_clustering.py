@@ -122,6 +122,16 @@ class TestKmeansNdarray:
         assert len(frames) >= 1
         assert_array_equal(frames[-1], class_map)
 
+    def test_frames_are_not_overwritten_by_later_iterations(self):
+        # Random data takes several iterations, so early maps differ from
+        # the final one.
+        image = np.random.default_rng(0).random((20, 20, 3))
+        frames = []
+        kmeans_ndarray(image, nclusters=4, max_iterations=20, frames=frames)
+        assert len(frames) > 2
+        assert np.any(frames[0] != frames[-1])
+        assert not np.shares_memory(frames[0], frames[-1])
+
     def test_frames_kwarg_requires_append(self, three_cluster_image):
         with pytest.raises(TypeError):
             kmeans_ndarray(three_cluster_image, nclusters=3, frames=object())
