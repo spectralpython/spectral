@@ -344,7 +344,8 @@ def kmeans_ndarray(image: np.ndarray, nclusters: int = 10,
                     centers[i] = np.mean(image[inds], 0, float)
 
             if iterations is not None:
-                iterations.append(clusters.reshape(nrows, ncols))
+                # `clusters` is overwritten in place on the next iteration.
+                iterations.append(clusters.reshape(nrows, ncols).copy())
 
             if compare and compare(old_clusters, clusters):
                 break
