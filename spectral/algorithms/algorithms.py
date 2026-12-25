@@ -573,15 +573,7 @@ def principal_components(image: np.ndarray | Image | GaussianStats) -> Principal
     else:
         stats = calc_stats(image)
 
-    (L, V) = np.linalg.eig(stats.cov)
-
-    # numpy says eigenvalues may not be sorted so we'll sort them, if needed.
-    if not np.all(np.diff(L) <= 0):
-        ii = list(reversed(np.argsort(L)))
-        L = L[ii]
-        V = V[:, ii]
-
-    return PrincipalComponents(L, V, stats)
+    return stats.principal_components
 
 
 class FisherLinearDiscriminant:
@@ -696,7 +688,7 @@ lda = linear_discriminant
 
 
 def log_det(x: np.ndarray) -> float:
-    return sum(np.log([eigv for eigv in np.linalg.eigvals(x) if eigv > 0]))
+    return sum(np.log([eigv for eigv in np.linalg.eigvals(x).real if eigv > 0]))
 
 
 class GaussianStats(object):
@@ -1771,12 +1763,10 @@ def mnf(signal: GaussianStats, noise: GaussianStats) -> MNFResult:
         Transactions on 28.3 (1990): 295-304.
     '''
     C = noise.sqrt_inv_cov.dot(signal.cov).dot(noise.sqrt_inv_cov)
-    (L, V) = np.linalg.eig(C)
-    # numpy says eigenvalues may not be sorted so we'll sort them, if needed.
-    if not np.all(np.diff(L) <= 0):
-        ii = list(reversed(np.argsort(L)))
-        L = L[ii]
-        V = V[:, ii]
+    (L, V) = np.linalg.eigh(C)
+    # eigh returns the eigenvalues in ascending order.
+    L = L[::-1]
+    V = V[:, ::-1]
     wstats = GaussianStats(mean=np.zeros_like(L), cov=C)
     napc = PrincipalComponents(L, V, wstats)
     return MNFResult(signal, noise, napc)
