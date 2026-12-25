@@ -611,6 +611,8 @@ def _prepared_data_and_metadata(hdr_file: str, image: SpyFile | np.ndarray | Any
         src_interleave = 'bip'
         if hasattr(image, 'metadata'):
             metadata = image.metadata.copy()
+            # Any scale factor was already applied when the data were loaded.
+            metadata.pop('reflectance scale factor', None)
         else:
             metadata = {}
 

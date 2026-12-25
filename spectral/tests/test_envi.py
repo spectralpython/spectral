@@ -70,6 +70,36 @@ class TestENVIWrite:
         img = spy.open_image(fname)
         assert_almost_equal(av3c_image[r, b, c], img[r, b, c])
 
+    def _open_scaled_image(self, testdir, name):
+        '''Returns an int16 image with a reflectance scale factor of 10000.'''
+        fname = os.path.join(testdir, name)
+        data = np.arange(1000, 1060, dtype=np.int16).reshape(3, 4, 5)
+        spy.envi.save_image(fname, data,
+                            metadata={'reflectance scale factor': 10000})
+        return spy.envi.open(fname)
+
+    @pytest.mark.parametrize('interleave', ['bil', 'bip', 'bsq'])
+    def test_save_transformed_image_with_scale_factor(self, testdir, interleave):
+        '''A scale factor should not be applied again to transformed data.'''
+        img = self._open_scaled_image(testdir, 'scaled_%s.hdr' % interleave)
+        transformed = img.transform(spy.LinearTransform(np.eye(5)[:3], pre=1))
+        fname = os.path.join(testdir, 'transformed_%s.hdr' % interleave)
+        spy.envi.save_image(fname, transformed, interleave=interleave)
+        saved = spy.envi.open(fname)
+        assert np.allclose(saved.load(), img.load()[:, :, :3] + 1)
+        assert np.allclose(saved[2, 3], transformed[2, 3])
+        # The source image should keep its scale factor.
+        assert img.metadata['reflectance scale factor'] == '10000'
+
+    def test_save_transformed_image_with_given_scale_factor(self, testdir):
+        '''A scale factor passed in `metadata` should still be written.'''
+        img = self._open_scaled_image(testdir, 'scaled_given.hdr')
+        transformed = img.transform(spy.LinearTransform(np.eye(5) * 100))
+        fname = os.path.join(testdir, 'transformed_given.hdr')
+        spy.envi.save_image(fname, transformed,
+                            metadata={'reflectance scale factor': 100})
+        assert np.allclose(spy.envi.open(fname).load(), img.load())
+
     def test_create_image_metadata(self, testdir):
         '''Test calling `envi.create_image` using a metadata dict.'''
         (R, B, C) = (10, 20, 30)
