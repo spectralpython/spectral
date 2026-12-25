@@ -528,14 +528,16 @@ def save_classification(hdr_file: str, image: SpyFile | np.ndarray, **kwargs: An
         `class_names` (array of strings):
 
             For classification results, specifies the names to assign each
-            integer in the class map being written.  If not given, default
-            class names are created.
+            integer in the class map being written.  If not given, the
+            "class names" in the metadata are used if there is one for each
+            class. Otherwise, default class names are created.
 
         `class_colors` (array of RGB-tuples):
 
             For classification results, specifies colors to assign each
-            integer in the class map being written.  If not given, default
-            colors are automatically generated.
+            integer in the class map being written.  If not given, the
+            "class lookup" in the metadata is used if it has a color for each
+            class. Otherwise, default colors are automatically generated.
 
     If the source image being saved was already in ENVI format, then the
     SpyFile object for that image will contain a `metadata` dict that can be
@@ -547,23 +549,27 @@ def save_classification(hdr_file: str, image: SpyFile | np.ndarray, **kwargs: An
     data, metadata = _prepared_data_and_metadata(hdr_file, image, **kwargs)
     metadata['file type'] = "ENVI Classification"
 
-    class_names = kwargs.get('class_names', metadata.get('class_names', None))
-    class_colors = kwargs.get('class_colors', metadata.get('class_colors', None))
+    # guess the number of classes
+    n_classes = int(np.max(data)) + 1
+
+    # if keyword is given, override whatever is in the metadata dict
+    class_names = kwargs.get('class_names', None)
+    if class_names is None and len(metadata.get('class names', [])) >= n_classes:
+        class_names = metadata['class names']
     if class_names is None:
-        # guess the number of classes and create default class names
-        n_classes = int(np.max(data) + 1)
-        metadata['classes'] = str(n_classes)
-        metadata['class names'] = (['Unclassified'] +
-                                   ['Class ' + str(i) for i in range(1, n_classes)])
-        # if keyword is given, override whatever is in the metadata dict
-    else:
-        n_classes = int(max(np.max(data) + 1, len(class_names)))
-        metadata['class names'] = class_names
-        metadata['classes'] = str(n_classes)
+        # create default class names
+        class_names = (['Unclassified'] +
+                       ['Class ' + str(i) for i in range(1, n_classes)])
+    n_classes = max(n_classes, len(class_names))
+    metadata['class names'] = class_names
+    metadata['classes'] = str(n_classes)
 
     # the resulting value for 'class lookup' needs to be a flattened array.
     colors = []
-    if class_colors is not None:
+    class_colors = kwargs.get('class_colors', None)
+    if class_colors is None:
+        colors = list(np.ravel(metadata.get('class lookup', [])))
+    else:
         try:
             for color in class_colors:
                 # call list() in case color is a numpy array
@@ -635,7 +641,8 @@ def _prepared_data_and_metadata(hdr_file: str, image: SpyFile | np.ndarray | Any
     metadata['byte order'] = 1 if endian_out == 'big' else 0
     if (endian_out == sys.byteorder and not data.dtype.isnative) or \
       (endian_out != sys.byteorder and data.dtype.isnative):
-        data = data.byteswap()
+        # Swap the dtype too, so that the array still has the right values.
+        data = data.astype(data.dtype.newbyteorder())
 
     return data, metadata
 
