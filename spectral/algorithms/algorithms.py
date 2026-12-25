@@ -389,10 +389,11 @@ class PrincipalComponents:
         self.eigenvalues = vals
         self.eigenvectors = vecs
         self.stats = stats
-        self.transform = LinearTransform(self.eigenvectors.T, pre=-self.mean)
+        pre = None if self.mean is None else -self.mean
+        self.transform = LinearTransform(self.eigenvectors.T, pre=pre)
 
     @property
-    def mean(self) -> np.ndarray:
+    def mean(self) -> np.ndarray | None:
         return self.stats.mean
 
     @property
@@ -516,7 +517,8 @@ class PrincipalComponents:
         object for denoising image data.
         '''
         V = self.reduce(**kwargs).eigenvectors
-        f = LinearTransform(V.dot(V.T), pre=-self.mean,
+        pre = None if self.mean is None else -self.mean
+        f = LinearTransform(V.dot(V.T), pre=pre,
                             post=self.mean)
         return f
 
@@ -699,6 +701,29 @@ def log_det(x: np.ndarray) -> float:
     return sum(np.log([eigv for eigv in np.linalg.eigvals(x) if eigv > 0]))
 
 
+# Minimum relative eigenvalue cutoff for pseudo-inverse quantities on
+# GaussianStats (matching numpy.linalg.pinv's 1e-15 floor, scaled up to
+# n * eps for high-dimensional or single-precision covariance matrices).
+_PINV_RCOND = 1e-15
+
+
+def _eigenvalue_cutoff(evals: np.ndarray) -> float:
+    if evals.size == 0:
+        return 0.0
+    max_eval = float(np.max(evals))
+    if max_eval <= 0.0:
+        return 0.0
+    rcond = max(_PINV_RCOND, evals.size * float(np.finfo(evals.dtype).eps))
+    return rcond * max_eval
+
+
+def _positive_eigenvalue_mask(evals: np.ndarray) -> np.ndarray:
+    cutoff = _eigenvalue_cutoff(evals)
+    if cutoff <= 0.0:
+        return np.zeros(evals.shape, dtype=bool)
+    return evals > cutoff
+
+
 class GaussianStats(object):
     '''A class for storing Gaussian statistics for a data set.
 
@@ -721,7 +746,7 @@ class GaussianStats(object):
 
         `inv_cov`:
 
-            Inverse of the covariance
+            Pseudo-inverse of the covariance
 
         `sqrt_cov`:
 
@@ -729,7 +754,7 @@ class GaussianStats(object):
 
         `sqrt_inv_cov`:
 
-            Matrix square root of the inverse of covariance
+            Matrix square root of the pseudo-inverse of covariance
 
         `log_det_cov`:
 
@@ -763,7 +788,13 @@ class GaussianStats(object):
     def inv_cov(self) -> np.ndarray:
         '''Property method returning the pseudo-inverse of the covariance matrix.'''
         if self._inv_cov is None:
-            self._inv_cov = np.linalg.pinv(self._cov)
+            pcs = self.principal_components
+            evals = pcs.eigenvalues
+            evecs = pcs.eigenvectors
+            inv_evals = np.zeros_like(evals)
+            large = _positive_eigenvalue_mask(evals)
+            inv_evals[large] = 1.0 / evals[large]
+            self._inv_cov = (evecs * inv_evals).dot(evecs.conj().T)
         return self._inv_cov
 
     def reset_derived_stats(self) -> None:
@@ -779,23 +810,31 @@ class GaussianStats(object):
         '''
         if self._sqrt_cov is None:
             pcs = self.principal_components
-            self._sqrt_cov = matrix_sqrt(eigs=(pcs.eigenvalues,
-                                               pcs.eigenvectors),
+            evals = pcs.eigenvalues
+            cutoff = _eigenvalue_cutoff(evals)
+            # Zero eigenvalues within the numerical rank cutoff so sqrt_cov
+            # shares the exact null space of inv_cov / sqrt_inv_cov (avoiding
+            # O(sqrt(eps)) noise or NaN from tiny negative eigh roundoff)
+            # without masking genuinely indefinite inputs.
+            evals = np.where(np.abs(evals) <= cutoff, 0.0, evals)
+            self._sqrt_cov = matrix_sqrt(eigs=(evals, pcs.eigenvectors),
                                          symmetric=True)
         return self._sqrt_cov
 
     @property
     def sqrt_inv_cov(self) -> np.ndarray:
-        '''Property method returning matrix square root of inverse of cov.
+        '''Property method returning matrix square root of pseudo-inverse of cov.
         If `C` is the covariance, then the returned value is a matrix `S`
-        such that S.dot(S) == inv(C).
+        such that S.dot(S) == inv_cov.
         '''
         if self._sqrt_inv_cov is None:
             pcs = self.principal_components
-            self._sqrt_inv_cov = matrix_sqrt(eigs=(pcs.eigenvalues,
-                                                   pcs.eigenvectors),
-                                             symmetric=True,
-                                             inverse=True)
+            evals = pcs.eigenvalues
+            evecs = pcs.eigenvectors
+            inv_sqrt = np.zeros_like(evals)
+            large = _positive_eigenvalue_mask(evals)
+            inv_sqrt[large] = 1.0 / np.sqrt(evals[large])
+            self._sqrt_inv_cov = (evecs * inv_sqrt).dot(evecs.conj().T)
         return self._sqrt_inv_cov
 
     @property
@@ -811,23 +850,30 @@ class GaussianStats(object):
 
     @property
     def log_det_cov(self) -> float:
+        '''Property method returning the log pseudo-determinant of cov over
+        eigenvalues above the numerical rank cutoff (0.0 if none exceed it).
+        '''
         if self._log_det_cov is None:
             evals = self.principal_components.eigenvalues
-            self._log_det_cov = np.sum(np.log([v for v in evals if v > 0]))
+            large = _positive_eigenvalue_mask(evals)
+            if np.any(large):
+                self._log_det_cov = float(np.sum(np.log(evals[large])))
+            else:
+                self._log_det_cov = 0.0
         return self._log_det_cov
 
     def transform(self, xform: LinearTransform) -> GaussianStats:
         '''Returns a version of the stats transformed by a linear transform.'''
         if not isinstance(xform, LinearTransform):
             raise TypeError('Expected a LinearTransform object.')
-        m = xform(self.mean)
+        m = None if self.mean is None else xform(self.mean)
         C = xform._A.dot(self.cov).dot(xform._A.T)
         return GaussianStats(mean=m, cov=C, nsamples=self.nsamples)
 
     def get_whitening_transform(self) -> LinearTransform:
         '''Returns transform that centers and whitens data for these stats.'''
-        C_1 = np.linalg.inv(self.cov)
-        return LinearTransform(matrix_sqrt(C_1, True), pre=-self.mean)
+        pre = None if self.mean is None else -self.mean
+        return LinearTransform(self.sqrt_inv_cov, pre=pre)
 
 
 def calc_stats(image: np.ndarray | Image | Iterator,
