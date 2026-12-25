@@ -690,7 +690,7 @@ def _write_image(hdr_file: str, data: np.ndarray, header: dict[str, Any], **kwar
 
     (hdr_file, img_file) = check_new_filename(hdr_file, img_ext, force)
     write_envi_header(hdr_file, header, is_library=False)
-    logger.debug('Saving', img_file)
+    logger.debug('Saving %s', img_file)
     # bufsize = data.shape[0] * data.shape[1] * np.dtype(dtype).itemsize
     bufsize = data.shape[0] * data.shape[1] * data.dtype.itemsize
     fout = builtins.open(img_file, 'wb', bufsize)
