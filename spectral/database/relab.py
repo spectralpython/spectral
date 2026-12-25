@@ -278,7 +278,7 @@ class RelabDatabase(SpectralDatabase):
                 s = sig.sample
                 sampleNum = s['relab_id']
             except:
-                raise Exception ('Error creating SIG' % (files[f]))
+                raise Exception('Error creating SIG from %s' % files[f])
 
             phase = 'solid'
             s['type'] = "manmade_natural"

@@ -42,6 +42,13 @@ class TestENVIWrite:
         img = spy.open_image(fname)
         assert_almost_equal(img[r, b, c], datum)
 
+    def test_save_image_logs_file_name(self, tmp_path, caplog):
+        '''The debug log names the image file.'''
+        path = str(tmp_path / 'test_log.hdr')
+        with caplog.at_level('DEBUG', logger='spectral'):
+            spy.envi.save_image(path, np.zeros((2, 3, 4)))
+        assert 'Saving %s' % path.replace('.hdr', '.img') in caplog.text
+
     def test_save_image_ndarray_no_ext(self, testdir):
         '''Test saving an ENVI formatted image with no image file extension.'''
         data = np.arange(1000, dtype=np.int16).reshape(10, 10, 10)
