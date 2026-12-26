@@ -506,7 +506,7 @@ class WindowedGaussianBackgroundMapper(object):
                     background.mean = mean
                     x[i, j] = np.asarray(self.callable(
                         background, image[rvals[i], cvals[j]])).squeeze()
-                if i % (nrows_out // 10) == 0:
+                if i % max(1, nrows_out // 10) == 0:
                     status.update_percentage(100. * i // nrows_out)
         else:
             # Need to calculate both the mean and covariance for the outer
@@ -531,7 +531,7 @@ class WindowedGaussianBackgroundMapper(object):
                     background = GaussianStats(mean, cov)
                     x[i, j] = np.asarray(self.callable(
                         background, image[rvals[i], cvals[j]])).squeeze()
-                if i % (nrows_out // 10) == 0:
+                if i % max(1, nrows_out // 10) == 0:
                     status.update_percentage(100. * i / nrows_out)
 
         status.end_percentage()
@@ -596,6 +596,8 @@ def inner_outer_window_mask_creator(image_shape: tuple[int, ...],
 
     if wi > wo or hi > ho:
         raise ValueError('Inner window dimensions must be smaller than outer.')
+    if ho > R or wo > C:
+        raise ValueError('Window size is too large for image dimensions.')
 
     (ai, bi) = (hi // 2, wi // 2)
     (ao, bo) = (ho // 2, wo // 2)
