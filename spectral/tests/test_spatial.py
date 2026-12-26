@@ -10,6 +10,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 
+from spectral.algorithms.detectors import rx
 from spectral.algorithms.spatial import (get_window_bounds,
                                          get_window_bounds_clipped,
                                          map_class_ids, map_classes,
@@ -68,6 +69,23 @@ class TestSpatialWindow:
         y = map_window(f, X, (3, 5), (30, 60, 3), (70, 100, 4), border='shift')
         t = np.mean(X[32:35, 72:77].reshape((-1, X.shape[-1])), axis=0)
         assert_allclose(y[1, 1], t)
+
+
+class TestWindowedDetector:
+
+    @pytest.mark.parametrize('cov', [None, np.eye(3)])
+    def test_fewer_than_ten_rows(self, cov):
+        X = np.random.default_rng(0).random((10, 9, 3))
+        # Rows 0 to 6 have the same windows with 9 and with 10 rows.
+        expected = rx(X, window=(1, 5), cov=cov)[:7]
+        result = rx(X[:9], window=(1, 5), cov=cov)
+        assert result.shape == (9, 9)
+        assert_allclose(result[:7], expected, rtol=1e-6)
+
+    @pytest.mark.parametrize('shape', [(5, 12, 3), (12, 5, 3)])
+    def test_window_larger_than_image_raises(self, shape):
+        with pytest.raises(ValueError):
+            rx(np.ones(shape), window=(1, 7), cov=np.eye(3))
 
 
 class TestMapClasses:
