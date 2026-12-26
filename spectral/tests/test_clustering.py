@@ -118,9 +118,10 @@ class TestKmeansNdarray:
             calls.append((old_clusters.copy(), clusters.copy()))
             return True
 
-        kmeans_ndarray(three_cluster_image, nclusters=3, max_iterations=20,
-                       compare=compare)
+        (class_map, _) = kmeans_ndarray(three_cluster_image, nclusters=3,
+                                        max_iterations=20, compare=compare)
         assert len(calls) == 1
+        assert_array_equal(class_map.ravel(), calls[0][1])
 
     def test_frames_kwarg_records_each_iteration(self, three_cluster_image):
         frames = []
@@ -207,12 +208,13 @@ class TestKmeansLoopBranch:
         calls = []
 
         def compare(old_clusters, clusters):
-            calls.append(1)
+            calls.append(clusters.copy())
             return True
 
-        spy.kmeans(wrapped_image, nclusters=3, max_iterations=20,
-                  compare=compare)
+        (class_map, _) = spy.kmeans(wrapped_image, nclusters=3,
+                                    max_iterations=20, compare=compare)
         assert len(calls) == 1
+        assert_array_equal(class_map, calls[0])
 
     def test_frames_kwarg_records_each_iteration(self, wrapped_image):
         frames = []

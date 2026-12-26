@@ -180,6 +180,7 @@ def kmeans(image: np.ndarray | Image, nclusters: int = 10,
 
             if compare and compare(old_clusters, clusters):
                 status.end_percentage('done.')
+                old_clusters = clusters
                 break
             else:
                 nChanged = np.sum(clusters != old_clusters)
@@ -348,6 +349,7 @@ def kmeans_ndarray(image: np.ndarray, nclusters: int = 10,
                 iterations.append(clusters.reshape(nrows, ncols).copy())
 
             if compare and compare(old_clusters, clusters):
+                old_clusters[:] = clusters
                 break
             else:
                 nChanged = np.sum(clusters != old_clusters)
