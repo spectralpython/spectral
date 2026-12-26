@@ -465,6 +465,15 @@ class TestTransformImageAlgorithms:
         result = transform_image(matrix, av3c_image)
         assert isinstance(result, TransformedImage)
 
+    def test_transformed_image_input(self, testdir):
+        data = np.arange(24, dtype=np.int16).reshape(2, 3, 4)
+        fname = os.path.join(testdir, 'test_transform_twice.hdr')
+        spy.envi.save_image(fname, data)
+        first = transform_image(2 * np.eye(4), spy.open_image(fname))
+        second = transform_image(3 * np.eye(4)[:2], first)
+        assert isinstance(second, TransformedImage)
+        assert_allclose(second.load(), 6 * data[..., :2])
+
     def test_unrecognized_type_raises(self, data):
         matrix = np.eye(data.shape[-1])
         with pytest.raises(TypeError):

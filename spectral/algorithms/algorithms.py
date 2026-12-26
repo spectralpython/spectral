@@ -1330,7 +1330,7 @@ def transform_image(matrix: np.ndarray,
         :class:`spectral.TransformedImage` object and no transformation of data
         will occur until elements of the object are accessed.
     '''
-    if isinstance(image, SpyFile):
+    if isinstance(image, (SpyFile, TransformedImage)):
         return TransformedImage(matrix, image)
     elif isinstance(image, np.ndarray):
         (M, N, B) = image.shape
