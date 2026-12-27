@@ -70,6 +70,16 @@ class TestMeanCov:
         assert_allclose(cov, np.cov(pixels, rowvar=False))
         assert n == pixels.shape[0]
 
+    def test_float32_mean_is_accurate(self):
+        '''float32 data (the default for loaded images) should give the same
+        mean as float64 data.'''
+        pixels = np.random.RandomState(0).uniform(3000, 3001, (500, 400, 2))
+        pixels = pixels.astype(np.float32)
+        (mean, _, _) = mean_cov(pixels)
+        (mean_ref, _, _) = mean_cov(pixels.astype(np.float64))
+        assert mean.dtype == np.float64
+        assert_allclose(mean, mean_ref, rtol=1e-12)
+
     def test_invalid_ndim_raises(self, data):
         with pytest.raises(ValueError):
             mean_cov(data[0, 0])  # 1D
