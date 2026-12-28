@@ -216,6 +216,14 @@ class TestRELABDatabase:
         '''Can get spectra from the opened database.'''
         assert (list(db.query('SELECT COUNT() FROM Spectra'))[0][0] == 8)
 
+    def test_unreadable_file_is_named(self, tmp_path):
+        '''The error names the RELAB file that cannot be read.'''
+        path = tmp_path / 'data' / 'a' / 'b' / 'bad.asc'
+        path.parent.mkdir(parents=True)
+        path.write_text('not a spectrum')
+        with pytest.raises(Exception, match='Error creating SIG from .*bad.asc'):
+            spy.RelabDatabase.create(str(tmp_path / 'relab.db'), str(tmp_path / 'data'))
+
 
 class TestUSGSDatabase:
     '''Tests USGS database creation and querying.'''
