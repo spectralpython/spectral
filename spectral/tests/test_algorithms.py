@@ -224,6 +224,25 @@ class TestPrincipalComponentsDenoise:
         assert_allclose(f(data), pc.denoise(data, num=2))
 
 
+class TestRealDecompositions:
+    '''Decompositions of symmetric matrices must be real.'''
+
+    def test_principal_components_are_real(self, data):
+        pcs = spy.principal_components(data)
+        assert pcs.eigenvalues.dtype.kind == 'f'
+        assert pcs.eigenvectors.dtype.kind == 'f'
+        assert pcs.transform(data).dtype.kind == 'f'
+
+    def test_mnf_is_real(self, data):
+        stats = calc_stats(data)
+        result = spy.mnf(stats, spy.noise_from_diffs(data))
+        assert result.napc.eigenvalues.dtype.kind == 'f'
+        assert result.reduce(data, num=2).dtype.kind == 'f'
+
+    def test_log_det_is_real(self, data):
+        assert np.isrealobj(log_det(calc_stats(data).cov))
+
+
 class TestGaussianStatsTransform:
 
     def test_transform(self, data):
