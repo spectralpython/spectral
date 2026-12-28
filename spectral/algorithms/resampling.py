@@ -236,6 +236,16 @@ class BandResampler:
             A resampled rank-1 :class:`numpy.ndarray` with length corresponding
             to the destination band discretization used to create the resampler.
 
-        Any target bands that do not have at lease one overlapping source band
-        will contain `float('nan')` as the resampled band value.'''
+        A target band returns NaN if it has no overlapping source bands
+        or if any contributing source band contains NaN.'''
+        spectrum = np.asanyarray(spectrum)
+        if spectrum.dtype.kind in 'fc':
+            missing = np.isnan(spectrum)
+            if missing.any():
+                # Zero weights still propagate NaN in a dense dot product.
+                # Weights are nonnegative, so any missing contribution
+                # gives a positive total weight for the missing bands.
+                result = np.dot(self.matrix, np.where(missing, 0, spectrum))
+                result[np.dot(self.matrix, missing) > 0] = np.nan
+                return result
         return np.dot(self.matrix, spectrum)

@@ -173,3 +173,22 @@ class TestBandResampler:
                                   [1, 1, 1, 1])
         result = resampler([10.0, 20.0, 30.0])
         assert np.isnan(result[-1])
+
+    def test_resample_back_from_wider_range(self):
+        centers = [500, 550, 600]
+        wider = [450, 500, 550, 600, 650]
+        values = [0.15, 0.30, 0.65]
+        extended = BandResampler(centers, wider)(values)
+        assert_allclose(extended, [np.nan, *values, np.nan])
+        assert_allclose(BandResampler(wider, centers)(extended), values)
+
+    def test_nan_only_affects_overlapping_bands(self):
+        resample = BandResampler([500, 510, 520], [505, 515, 550],
+                                 [10, 10, 10], [10, 10, 10])
+        # The middle target straddles a valid and a missing band.
+        assert_allclose(resample([0.2, 0.6, np.nan]), [0.4, np.nan, np.nan])
+
+    def test_nan_in_individual_spectrum_columns(self):
+        resample = BandResampler([500, 510, 520], [505, 515])
+        spectra = np.array([[0.2, np.nan], [0.6, 0.4], [np.nan, 0.8]])
+        assert_allclose(resample(spectra), [[0.4, np.nan], [np.nan, 0.6]])
