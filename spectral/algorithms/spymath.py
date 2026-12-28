@@ -19,12 +19,13 @@ def matrix_sqrt(X: np.ndarray | None = None, symmetric: bool = False,
 
         `symmetric` (bool, default False):
 
-            If True, `X` is assumed to be symmetric, which speeds up
-            calculation of the square root.
+            If True, `X` is assumed to be symmetric (or Hermitian), using
+            `numpy.linalg.eigh` to obtain orthonormal eigenvectors.
 
         `inverse` (bool, default False):
 
-            If True, computes the matrix square root of inv(X).
+            If True, computes the matrix square root of inv(X) (requires X
+            to be non-singular).
 
         `eigs` (2-tuple):
 
@@ -39,6 +40,8 @@ def matrix_sqrt(X: np.ndarray | None = None, symmetric: bool = False,
     '''
     if eigs is not None:
         (vals, V) = eigs
+    elif symmetric:
+        (vals, V) = np.linalg.eigh(X)
     else:
         (vals, V) = np.linalg.eig(X)
     if inverse is False:
@@ -46,7 +49,7 @@ def matrix_sqrt(X: np.ndarray | None = None, symmetric: bool = False,
     else:
         SRV = np.diag(1. / np.sqrt(vals))
     if symmetric:
-        return V.dot(SRV).dot(V.T)
+        return V.dot(SRV).dot(V.conj().T)
     else:
         return V.dot(SRV).dot(np.linalg.inv(V))
 
