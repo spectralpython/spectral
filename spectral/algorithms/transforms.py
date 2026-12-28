@@ -87,6 +87,7 @@ class LinearTransform:
         Returns an (M,N,J) or (R,J) array, depending on shape of `X`, where J
         is the length of the first dimension of the array `A` passed to
         __init__.
+        If `X` is an (M,N,K) array and J is 1, an (M,N) array is returned.
         '''
         if not isinstance(X, np.ndarray):
             if hasattr(X, 'transform') and isinstance(X.transform, Callable):
@@ -102,7 +103,10 @@ class LinearTransform:
             Y = np.dot(self._A, X.T).T
             if self._post is not None:
                 Y += self._post
-            return Y.reshape((shape[:2] + (-1,))).squeeze().astype(self.dtype)
+            Y = Y.reshape(shape[:2] + (-1,))
+            if Y.shape[2] == 1:
+                Y = Y[:, :, 0]
+            return Y.astype(self.dtype)
         else:
             if self._pre is not None:
                 X = X + self._pre

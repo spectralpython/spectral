@@ -212,3 +212,16 @@ class TestChain:
         f2 = LinearTransform(np.zeros((2, 5)))  # dim_in = 5
         with pytest.raises(Exception):
             f1.chain(f2)
+
+
+class TestImageShape:
+    '''Tests that the rows and columns of an image are kept.'''
+
+    @pytest.mark.parametrize('rows, cols', [(3, 2), (1, 2), (3, 1), (1, 1)])
+    def test_shape(self, rows, cols):
+        X = np.arange(rows * cols * 4, dtype=float).reshape(rows, cols, 4)
+        f = LinearTransform(MATRIX_2)
+        g = LinearTransform(MATRIX_2[0])
+        Y = f(X.reshape(-1, 4))
+        assert_allclose(f(X), Y.reshape(rows, cols, -1))
+        assert_allclose(g(X), Y[:, 0].reshape(rows, cols))
