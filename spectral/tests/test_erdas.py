@@ -56,6 +56,7 @@ def build_erdas_file(path, byte_order='<', header_type=b'HEAD74', packing=2,
     for row in range(nrows):
         for band in range(nbands):
             data[row, band, :] = row * 100 + band * 10 + np.arange(ncols)
+    data = data.astype(data.dtype.newbyteorder(byte_order))
     with open(path, 'wb') as f:
         f.write(header)
         data.tofile(f)
@@ -126,3 +127,4 @@ class TestErdasOpen:
         assert img.shape == (2, 4, 3)
         pixel = img.read_pixel(1, 2)
         assert_allclose(pixel, [102, 112, 122])
+        assert_allclose(img.load()[1, 2], [102, 112, 122])

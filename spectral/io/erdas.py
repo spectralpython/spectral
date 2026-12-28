@@ -120,7 +120,8 @@ def open(file: str) -> BilFile:
     else:
         msg = 'Unexpected data type specified in ERDAS/Lan header.'
         raise InvalidFileError(msg)
-    if spy.byte_order != 0:
+    # The data are stored in the same byte order as the header.
+    if p.byte_order != spy.byte_order:
         p.dtype = np.dtype(p.dtype).newbyteorder().str
 
     return BilFile(p, lh)
