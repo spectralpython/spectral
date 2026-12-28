@@ -133,6 +133,57 @@ class TestENVIWrite:
         gt2 = spy.open_image(fname).read_band(0)
         assert (np.all(gt == gt2))
 
+    @pytest.mark.parametrize('from_file', [True, False])
+    def test_save_classification_keeps_names_and_colors(self, testdir, from_file):
+        '''Class names and colors in the metadata should be written.'''
+        fname = os.path.join(testdir, 'test_class_names_%s_1.hdr' % from_file)
+        fname2 = os.path.join(testdir, 'test_class_names_%s_2.hdr' % from_file)
+        classes = np.array([[0, 1], [2, 1]], dtype=np.uint8)
+        names = ['Background', 'Corn', 'Soybeans', 'Not in image']
+        colors = [(0, 0, 0), (255, 200, 10), (20, 120, 30), (1, 2, 3)]
+        spy.envi.save_classification(fname, classes, class_names=names,
+                                     class_colors=colors)
+        img = spy.open_image(fname)
+        if from_file:
+            spy.envi.save_classification(fname2, img)
+        else:
+            spy.envi.save_classification(fname2, classes, metadata=img.metadata)
+        metadata = spy.open_image(fname2).metadata
+        assert metadata['classes'] == '4'
+        assert metadata['class names'] == names
+        assert metadata['class lookup'] == [str(x) for c in colors for x in c]
+
+    def test_save_classification_metadata_with_too_few_classes(self, testdir):
+        '''Defaults are used if the metadata do not cover all classes.'''
+        fname = os.path.join(testdir, 'test_too_few_classes.hdr')
+        classes = np.array([[0, 1, 2]], dtype=np.uint8)
+        spy.envi.save_classification(
+            fname, classes, metadata={'class names': ['Background', 'Corn'],
+                                      'class lookup': [9, 9, 9, 8, 8, 8]})
+        metadata = spy.open_image(fname).metadata
+        assert metadata['classes'] == '3'
+        assert metadata['class names'] == ['Unclassified', 'Class 1', 'Class 2']
+        assert metadata['class lookup'][:3] == [str(x) for x in spy.spy_colors[0]]
+        assert len(metadata['class lookup']) == 9
+
+    @pytest.mark.parametrize('byteorder', ['little', 'big'])
+    def test_save_classification_byteorder(self, testdir, byteorder):
+        '''The number of classes should not depend on the byte order.'''
+        fname = os.path.join(testdir, 'test_classes_%s.hdr' % byteorder)
+        classes = np.array([[0, 1], [2, 1]], dtype=np.uint16)
+        spy.envi.save_classification(fname, classes, byteorder=byteorder)
+        img = spy.open_image(fname)
+        assert img.metadata['classes'] == '3'
+        assert len(img.metadata['class names']) == 3
+        assert np.array_equal(img.read_band(0), classes)
+
+    def test_save_classification_uint8_max(self, testdir):
+        '''The number of classes should not wrap to zero.'''
+        fname = os.path.join(testdir, 'test_classes_uint8_max.hdr')
+        classes = np.array([[0, 255]], dtype=np.uint8)
+        spy.envi.save_classification(fname, classes)
+        assert spy.open_image(fname).metadata['classes'] == '256'
+
     def test_open_nonzero_frame_offset_fails(self, testdir, av3c_image):
         '''Opening files with nonzero frame offsets should fail.'''
         fname = os.path.join(testdir, 'test_open_nonzero_frame_offset_fails.hdr')
