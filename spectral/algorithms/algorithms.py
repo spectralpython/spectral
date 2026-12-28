@@ -219,10 +219,9 @@ def mean_cov(image: np.ndarray | Image | Iterator,
     status = spy._status
 
     if isinstance(image, np.ndarray):
-        X = image.astype(np.float64)
-        if X.ndim == 3:
+        if image.ndim == 3:
             X = image.reshape(-1, image.shape[-1]).T
-        elif X.ndim == 2:
+        elif image.ndim == 2:
             X = image.T
         else:
             raise ValueError('ndarray must have 2 or 3 dimensions.')
@@ -233,7 +232,8 @@ def mean_cov(image: np.ndarray | Image | Iterator,
             else:
                 ii = np.argwhere(mask != 0)
             X = np.take(X, ii.squeeze(), axis=1)
-        m = np.average(X, axis=1)
+        # Sum in float64, since float32 sums lose precision for many pixels.
+        m = np.mean(X, axis=1, dtype=np.result_type(X.dtype, np.float64))
         C = np.cov(X)
         return (m, C, X.shape[1])
 
