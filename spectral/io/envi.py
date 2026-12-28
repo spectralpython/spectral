@@ -30,7 +30,7 @@ from .bilfile import BilFile
 from .bipfile import BipFile
 from .bsqfile import BsqFile
 from .spyfile import (FileNotFoundError, find_file_path, interleave_transpose,
-                      InvalidFileError, SpyFile)
+                      InvalidFileError, SpyFile, SubImage)
 
 logger = logging.getLogger('spectral')
 
@@ -603,6 +603,9 @@ def _prepared_data_and_metadata(hdr_file: str, image: SpyFile | np.ndarray | Any
         if len(data.shape) == 2:
             data = data[:, :, np.newaxis]
         metadata = {}
+    elif isinstance(image, SubImage):
+        data, metadata = _subimage_data_and_metadata(image)
+        src_interleave = 'bip'
     elif isinstance(image, SpyFile):
         if image.using_memmap is True:
             data = image._memmap
@@ -645,6 +648,36 @@ def _prepared_data_and_metadata(hdr_file: str, image: SpyFile | np.ndarray | Any
       (endian_out != sys.byteorder and data.dtype.isnative):
         # Swap the dtype too, so that the array still has the right values.
         data = data.astype(data.dtype.newbyteorder())
+
+    return data, metadata
+
+
+def _subimage_data_and_metadata(image: SubImage) -> tuple[np.ndarray, dict[str, Any]]:
+    '''Return the unscaled BIP data and metadata dict of a `SubImage`.'''
+    (parent, row, col) = (image, 0, 0)
+    while isinstance(parent, SubImage):
+        row += parent.row_offset
+        col += parent.col_offset
+        parent = parent.parent
+
+    if parent.using_memmap:
+        data = parent.open_memmap(interleave='bip')
+    else:
+        data = np.asarray(parent.load(dtype=parent.dtype, scale=False))
+    data = data[row:row + image.nrows, col:col + image.ncols]
+
+    metadata = parent.metadata.copy()
+    if parent.scale_factor != 1:
+        metadata['reflectance scale factor'] = parent.scale_factor
+    add_band_info_to_metadata(parent.bands, metadata)
+
+    # Move the reference pixel of the map info along with the upper left corner.
+    map_info = metadata.get('map info')
+    if isinstance(map_info, list) and len(map_info) > 2 and (row or col):
+        map_info = list(map_info)
+        map_info[1] = float(map_info[1]) - col
+        map_info[2] = float(map_info[2]) - row
+        metadata['map info'] = map_info
 
     return data, metadata
 
