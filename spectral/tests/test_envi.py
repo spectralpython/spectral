@@ -12,6 +12,7 @@ from numpy.testing import assert_almost_equal
 import pytest
 
 import spectral as spy
+from spectral.io.spyfile import SubImage
 from spectral.io.envi import SpectralLibrary
 
 MIXED_CASE_HEADER = '''ENVI
@@ -346,3 +347,24 @@ class TestENVIWrite:
         slib.save(basename)
         slib = spy.envi.open(basename + '.hdr')
         assert (slib.spectra.shape == (20, nbands))
+
+
+@pytest.mark.parametrize('use_memmap', [True, False])
+def test_save_subimage(testdir, use_memmap):
+    data = np.arange(4 * 5 * 3, dtype=np.int16).reshape((4, 5, 3))
+    path = os.path.join(testdir, 'test_save_subimage_%d.hdr' % use_memmap)
+    spy.envi.save_image(path, data, metadata={
+        'reflectance scale factor': 10.0,
+        'map info': ['UTM', 1, 1, 500.0, 900.0, 2, 2, 13, 'North']})
+    img = spy.envi.open(path)
+    if not use_memmap:
+        img._disable_memmap()
+    sub = SubImage(SubImage(img, (1, 4), (1, 5)), (1, 3), (2, 4))
+
+    sub_path = os.path.join(testdir, 'test_save_subimage_%d_sub.hdr' % use_memmap)
+    spy.envi.save_image(sub_path, sub)
+    saved = spy.envi.open(sub_path)
+
+    assert saved.dtype == img.dtype
+    assert_almost_equal(np.asarray(saved.load()), np.asarray(sub.load()))
+    assert [float(v) for v in saved.metadata['map info'][1:5]] == [-2, -1, 500, 900]
