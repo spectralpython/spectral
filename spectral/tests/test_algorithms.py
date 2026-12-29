@@ -102,6 +102,13 @@ class TestMeanCov:
         assert_allclose(mean, pixels.mean(axis=0))
         assert n == 2
 
+    def test_ndarray_with_mask_and_zero_index(self, data):
+        mask = np.zeros(data.shape[:2], int)
+        mask[0, 0] = 1
+        (mean, cov, n) = mean_cov(data, mask, index=0)
+        assert_allclose(mean, data[mask == 0].mean(axis=0))
+        assert n == mask.size - 1
+
     def test_non_ndarray_matches_ndarray_fast_path(self, data):
         '''The generic Iterator-based code path (used for non-ndarray,
         e.g. SpyFile, input) should produce identical results to the
@@ -643,6 +650,16 @@ class TestTrainingClass:
         (img, mask) = masked_classes_image
         cl = TrainingClass(img, mask)  # index defaults to 0
         assert cl.size() == 8  # both labeled classes combined
+
+    @pytest.mark.parametrize('wrap', [np.asarray, NonNdarrayImage])
+    def test_calc_stats_without_index_uses_all_nonzero(self,
+                                                       masked_classes_image,
+                                                       wrap):
+        (img, mask) = masked_classes_image
+        cl = TrainingClass(wrap(img), mask)  # index defaults to 0
+        cl.calc_stats()
+        assert cl.size() == 8
+        assert_allclose(cl.stats.mean, img[mask != 0].mean(axis=0))
 
     def test_iter_yields_all_class_pixels(self, masked_classes_image):
         (img, mask) = masked_classes_image
