@@ -102,6 +102,13 @@ class TestMeanCov:
         assert_allclose(mean, pixels.mean(axis=0))
         assert n == 2
 
+    def test_ndarray_with_mask_and_zero_index(self, data):
+        mask = np.zeros(data.shape[:2], int)
+        mask[0, 0] = 1
+        (mean, cov, n) = mean_cov(data, mask, index=0)
+        assert_allclose(mean, data[mask == 0].mean(axis=0))
+        assert n == mask.size - 1
+
     def test_non_ndarray_matches_ndarray_fast_path(self, data):
         '''The generic Iterator-based code path (used for non-ndarray,
         e.g. SpyFile, input) should produce identical results to the
