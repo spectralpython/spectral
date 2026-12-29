@@ -644,6 +644,16 @@ class TestTrainingClass:
         cl = TrainingClass(img, mask)  # index defaults to 0
         assert cl.size() == 8  # both labeled classes combined
 
+    @pytest.mark.parametrize('wrap', [np.asarray, NonNdarrayImage])
+    def test_calc_stats_without_index_uses_all_nonzero(self,
+                                                       masked_classes_image,
+                                                       wrap):
+        (img, mask) = masked_classes_image
+        cl = TrainingClass(wrap(img), mask)  # index defaults to 0
+        cl.calc_stats()
+        assert cl.size() == 8
+        assert_allclose(cl.stats.mean, img[mask != 0].mean(axis=0))
+
     def test_iter_yields_all_class_pixels(self, masked_classes_image):
         (img, mask) = masked_classes_image
         cl = TrainingClass(img, mask, index=1)
