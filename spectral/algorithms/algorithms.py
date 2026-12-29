@@ -1008,7 +1008,8 @@ class TrainingClass:
         `log_det_cov`  float                    Natural log of determinant of `cov`
         =============  ======================   ===================================
         '''
-        self.stats = calc_stats(self.image, self.mask, self.index)
+        # index 0 selects all nonzero mask entries, which calc_stats spells None.
+        self.stats = calc_stats(self.image, self.mask, self.index or None)
         self.nbands = self.image.shape[-1]
         self._stats_valid = True
 
