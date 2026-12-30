@@ -312,8 +312,8 @@ def kmeans_ndarray(image: np.ndarray, nclusters: int = 10,
     else:
         logger.debug('Initializing clusters along diagonal of N-dimensional' \
                      ' bounding box.')
-        boxMin = np.amin(image, 0)
-        boxMax = np.amax(image, 0)
+        boxMin = np.amin(image, 0).astype(float)
+        boxMax = np.amax(image, 0).astype(float)
         delta = (boxMax - boxMin) / (nclusters - 1)
         centers = np.empty((nclusters, nbands), float)
         for i in range(nclusters):

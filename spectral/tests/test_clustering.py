@@ -105,6 +105,14 @@ class TestKmeansNdarray:
         assert_array_equal(class_map, [[0, 0], [1, 1]])
         assert_allclose(centers, [[100.5], [1000.5]])
 
+    def test_integer_image_with_wide_range(self):
+        '''The range of the image is too large for a 16-bit integer.'''
+        image = np.array([[[-9999], [-9990]], [[8000], [8010]],
+                          [[24000], [24010]]], dtype=np.int16)
+        (class_map, centers) = kmeans_ndarray(image, nclusters=3)
+        assert_array_equal(class_map, [[0, 0], [1, 1], [2, 2]])
+        assert_allclose(centers, [[-9994.5], [8005], [24005]])
+
     def test_start_clusters_wrong_shape_raises(self, three_cluster_image):
         bad_start = np.zeros((2, three_cluster_image.shape[2]))
         with pytest.raises(AssertionError):
