@@ -230,6 +230,23 @@ class TestRemoveContinuum:
         assert_allclose(continuum_removed, remove_continuum(
             spectrum, bands, mode='segmented'))
 
+    def test_segmented_single_point_before_maximum(self):
+        # The second point is above the line from the first to the third.
+        spectrum = np.array([1., 1.9, 2., 1.5, 1.2, 2.5, 8.])
+        bands = np.arange(7.)
+        continuum = np.array([1., 1.9, 2., 3.5, 5., 6.5, 8.])
+        assert_allclose(spectral_continuum(spectrum, bands, 'segmented'),
+                        continuum)
+        assert_allclose(remove_continuum(spectrum, bands, 'segmented'),
+                        spectrum / continuum)
+
+    def test_segmented_not_above_one(self):
+        rng = np.random.default_rng(0)
+        spectra = 20 + np.cumsum(rng.normal(size=(500, 40)), axis=1)
+        bands = np.arange(40.)
+        removed = remove_continuum(spectra, bands, mode='segmented')
+        assert removed.max() <= 1 + 1e-12
+
     def test_in_and_out_same(self, continuum_data):
         image, bands = continuum_data
         part = image[20:22, 20:22].astype(np.float64)
