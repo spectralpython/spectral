@@ -88,10 +88,8 @@ def _segment_concave_region(spectrum: np.ndarray, bands: np.ndarray,
     next_ibegin = ibegin
     for i in lmi:
         # There should be at least 1 point between edges, to call _find_indices_in_range.
-        # However, these are to local maxima, and if there is one point between them,
-        # it must be below both. So only for two points inside region borders
-        # call _find_indices_in_range.
-        if i > next_ibegin + 2:
+        # Even a single point can be above the line between the edges.
+        if i > next_ibegin + 1:
             # Put hull around points in subregion.
             ind_fill = _find_indices_in_range(
                 spectrum, bands, False, indices, ind_fill, next_ibegin, i + 1)
