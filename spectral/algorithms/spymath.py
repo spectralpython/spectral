@@ -78,6 +78,13 @@ def get_histogram_cdf_points(data: np.ndarray, cdf_vals: Sequence[float],
             points (e.g., a value that indicates bad data). If this value is
             not specified, all data are used.
 
+        `mask` (ndarray, default `None`):
+
+            An array with the same number of elements as `data`. Elements of
+            `data` where `mask` is zero are ignored.
+
+    NaN values are ignored, unless there are no other values.
+
     Return value:
 
         A list specifying the values in `data` that correspond to the
@@ -92,6 +99,9 @@ def get_histogram_cdf_points(data: np.ndarray, cdf_vals: Sequence[float],
         data = data[np.where(data != ignore)]
         if len(data) == 0:
             raise Exception('No data to display after masking and ignoring.')
+    valid = ~np.isnan(data)
+    if valid.any():
+        data = data[valid]
     isort = np.argsort(data)
     N = len(data)
     return [data[isort[int(x * (N - 1))]] for x in cdf_vals]

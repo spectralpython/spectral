@@ -572,35 +572,39 @@ def get_rgb_meta(source: Image | np.ndarray, bands: list[int] | tuple[int, ...] 
         if stretch.shape not in ((2,), (3, 2)):
             raise ValueError("`stretch` keyword must be numeric or a " \
                              "sequence with shape (2,) or (3, 2).")
-        nondata = kwargs.get('ignore', None)
+        cdf_kwargs = {'ignore': kwargs.get('ignore', None)}
+        if mask is not None and np.any(mask):
+            # Masked pixels aren't displayed so they shouldn't affect limits.
+            cdf_kwargs['mask'] = mask
         if stretch.ndim == 1:
             if monochrome:
                 s = get_histogram_cdf_points(rgb[:, :, 0], stretch,
-                                             ignore=nondata)
+                                             **cdf_kwargs)
                 rgb_lims = [s, s, s]
             elif stretch_all:
                 # Stretch each color component independently
                 rgb_lims = [get_histogram_cdf_points(rgb[:, :, i], stretch,
-                                                     ignore=nondata) \
+                                                     **cdf_kwargs) \
                             for i in range(3)]
             else:
                 # Use a common lower/upper limit for each band by taking
                 # the lowest lower limit and greatest upper limit.
                 lims = np.array([get_histogram_cdf_points(rgb[:, :, i], stretch,
-                                                          ignore=nondata)
+                                                          **cdf_kwargs)
                                  for i in range(3)])
-                minmax = np.array([lims[:, 0].min(), lims[:, 1].max()])
+                minmax = np.array([np.nanmin(lims[:, 0]),
+                                   np.nanmax(lims[:, 1])])
                 rgb_lims = minmax[np.newaxis, :].repeat(3, axis=0)
         else:
             if monochrome:
                 # Not sure why anyone would want separate RGB stretches for
                 # a gray-scale image but we'll let them.
                 rgb_lims = [get_histogram_cdf_points(rgb[:, :, 0], stretch[i],
-                                                     ignore=nondata)
+                                                     **cdf_kwargs)
                             for i in range(3)]
             elif stretch_all:
                 rgb_lims = [get_histogram_cdf_points(rgb[:, :, i], stretch[i],
-                                                     ignore=nondata)
+                                                     **cdf_kwargs)
                             for i in range(3)]
             else:
                 msg = 'Can not use common stretch if different stretch ' \
