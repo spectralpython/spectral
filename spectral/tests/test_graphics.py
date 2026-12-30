@@ -141,6 +141,41 @@ class TestGetRgbStretchAndBounds:
         with pytest.warns(UserWarning):
             get_rgb(data, stretch=True)
 
+    def test_nan_pixels_do_not_affect_stretch(self):
+        data = np.arange(4 * 5 * 3).reshape(4, 5, 3).astype(float)
+        expected = get_rgb(data[1:])
+        data[0] = np.nan
+        rgb = get_rgb(data)
+        assert_allclose(rgb[1:], expected)
+        assert np.all(np.isnan(rgb[0]))
+
+    @pytest.mark.parametrize('stretch_all', [False, True])
+    def test_band_with_only_nan_does_not_affect_other_bands(self, stretch_all):
+        data = np.arange(4 * 5 * 3).reshape(4, 5, 3).astype(float)
+        expected = get_rgb(data, stretch_all=stretch_all)
+        data[:, :, 1] = np.nan
+        rgb = get_rgb(data, stretch_all=stretch_all)
+        assert_allclose(rgb[:, :, [0, 2]], expected[:, :, [0, 2]])
+
+    @pytest.mark.parametrize('kwargs', [
+        {},
+        {'stretch_all': True},
+        {'stretch': ((0, 1), (0.1, 0.9), (0, 0.8)), 'stretch_all': True},
+    ])
+    def test_masked_pixels_do_not_affect_stretch(self, kwargs):
+        data = np.arange(4 * 5 * 3).reshape(4, 5, 3).astype(float)
+        expected = get_rgb(data[1:], **kwargs)
+        data[0] = 1e6
+        mask = np.ones((4, 5))
+        mask[0] = 0
+        rgb = get_rgb(data, mask=mask, bg=(0, 0, 0), **kwargs)
+        assert_allclose(rgb[1:], expected)
+
+    def test_all_pixels_masked_gives_background(self):
+        data = np.random.rand(4, 5, 3)
+        rgb = get_rgb(data, mask=np.zeros((4, 5)), bg=(255, 0, 255))
+        assert_allclose(rgb, np.broadcast_to([1, 0, 1], (4, 5, 3)))
+
     def test_explicit_bounds_clips_values(self):
         data = np.array([[0., 5.], [10., 20.]])
         rgb, _ = get_rgb_meta(data, bounds=(0, 10))
