@@ -18,13 +18,12 @@ class TestColorScaleConstruction:
     '''Tests validation and setup performed by ColorScale.__init__.'''
 
     def test_invalid_colors_shape_raises(self):
-        # `colors` must be an (N, 3) array. The implementation raises a bare
-        # string, which Python 3 turns into a TypeError.
-        with pytest.raises(TypeError):
+        # `colors` must be an (N, 3) array.
+        with pytest.raises(ValueError, match='invalid shape'):
             ColorScale([0, 1], np.zeros((2, 2)))
 
     def test_mismatched_levels_and_colors_raises(self):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError, match='do not match'):
             ColorScale([0, 1, 2], np.zeros((2, 3)))
 
     def test_num_tics_below_two_raises(self):
@@ -81,7 +80,7 @@ class TestColorScaleMutators:
         assert_array_equal(self.scale.bgColor, [1, 2, 3])
 
     def test_set_background_color_invalid_shape_raises(self):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError, match='exactly 3 elements'):
             self.scale.set_background_color([1, 2])
 
     def test_set_range(self):

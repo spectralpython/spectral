@@ -39,9 +39,9 @@ class ColorScale:
         '''
         import numpy as np
         if len(colors.shape) != 2 or colors.shape[1] != 3:
-            raise 'colors array has invalid shape.'
+            raise ValueError('colors array has invalid shape.')
         if len(levels) != colors.shape[0]:
-            raise 'Number of scale levels and colors do not match.'
+            raise ValueError('Number of scale levels and colors do not match.')
 
         if num_tics == 0:
             num_tics = len(colors)
@@ -94,7 +94,7 @@ class ColorScale:
         if type(color) in (list, tuple):
             color = np.array(color)
         if len(color.shape) != 1 or color.shape[0] != 3:
-            raise 'Color value must be have exactly 3 elements.'
+            raise ValueError('Color value must have exactly 3 elements.')
         self.bgColor = color
 
     def set_range(self, min: float, max: float) -> None:
